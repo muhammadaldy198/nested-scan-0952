@@ -44,27 +44,37 @@ function solve(t) {
   function readString() {
     let j = i + 1;
     let esc = false;
+    let high = false;
     while (j < n) {
       const c = t.charCodeAt(j);
       if (c === 92) { esc = true; j += 2; continue; }
       if (c === 34) break;
+      if (c > 127) high = true;
       j++;
     }
     const raw = t.slice(i, j + 1);
     i = j + 1;
-    return esc ? JSON.parse(raw) : raw.slice(1, -1);
+    if (esc) {
+      return JSON.parse(high
+        ? Buffer.from(raw, 'latin1').toString('utf8') : raw);
+    }
+    const body = raw.slice(1, -1);
+    return high ? Buffer.from(body, 'latin1').toString('utf8') : body;
   }
 
   function readArrayRaw() {
     let depth = 0;
     let out = '';
     let seg = i;
+    let high = false;
     while (i < n) {
       const c = t.charCodeAt(i);
+      if (c > 127) high = true;
       if (c === 34) {
         i++;
         while (i < n) {
           const d = t.charCodeAt(i);
+          if (d > 127) high = true;
           if (d === 92) { i += 2; continue; }
           if (d === 34) { i++; break; }
           i++;
@@ -84,7 +94,7 @@ function solve(t) {
       i++;
     }
     out += t.slice(seg, i);
-    return out;
+    return high ? Buffer.from(out, 'latin1').toString('utf8') : out;
   }
 
   function leaf(node, cell, pairs) {
@@ -206,7 +216,7 @@ const inDir = process.env.MAKEFUN_INPUT_DIR || '/input';
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 for (const f of fs.readdirSync(inDir)) {
   if (!f.endsWith('.in')) continue;
-  const text = fs.readFileSync(inDir + '/' + f, 'utf8');
+  const text = fs.readFileSync(inDir + '/' + f, 'latin1');
   fs.writeFileSync(outDir + '/' + f.slice(0, -3) + '.out', solve(text));
 }
 process.exit(0);
