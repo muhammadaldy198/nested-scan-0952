@@ -29,7 +29,9 @@ function solve(t) {
   const cols = [];
   const colId = new Map();
   const rows = [];
-  const path = [];
+  // Trie node: [children Map, provisional column id, full name].
+  // The scanner walks nodes, so a leaf never joins its path.
+  const root = [new Map(), -1, ''];
 
   function skipWs() {
     while (i < n) {
@@ -85,23 +87,24 @@ function solve(t) {
     return out;
   }
 
-  function leaf(cell, pairs) {
-    const name = path.join('.');
-    let id = colId.get(name);
-    if (id === undefined) {
-      id = cols.length;
-      cols.push(name);
-      colId.set(name, id);
+  function leaf(node, cell, pairs) {
+    if (node[1] < 0) {
+      const seen = colId.get(node[2]);
+      if (seen === undefined) {
+        node[1] = cols.length;
+        cols.push(node[2]);
+        colId.set(node[2], node[1]);
+      } else node[1] = seen;
     }
-    pairs.push(id, cell);
+    pairs.push(node[1], cell);
   }
 
-  function readValue(pairs) {
+  function readValue(node, pairs) {
     skipWs();
     const c = t.charCodeAt(i);
-    if (c === 123) { readObject(pairs); return; }
-    if (c === 91) { leaf(quote(readArrayRaw()), pairs); return; }
-    if (c === 34) { leaf(quote(readString()), pairs); return; }
+    if (c === 123) { readObject(node, pairs); return; }
+    if (c === 91) { leaf(node, quote(readArrayRaw()), pairs); return; }
+    if (c === 34) { leaf(node, quote(readString()), pairs); return; }
     let j = i;
     while (j < n) {
       const d = t.charCodeAt(j);
@@ -111,12 +114,12 @@ function solve(t) {
     }
     const tok = t.slice(i, j);
     i = j;
-    if (tok === 'null') leaf('', pairs);
-    else if (tok === 'true' || tok === 'false') leaf(tok, pairs);
-    else leaf(String(Number(tok)), pairs);
+    if (tok === 'null') leaf(node, '', pairs);
+    else if (tok === 'true' || tok === 'false') leaf(node, tok, pairs);
+    else leaf(node, String(Number(tok)), pairs);
   }
 
-  function readObject(pairs) {
+  function readObject(node, pairs) {
     i++;
     skipWs();
     if (t.charCodeAt(i) === 125) { i++; return; }
@@ -125,9 +128,12 @@ function solve(t) {
       const k = readString();
       skipWs();
       i++;
-      path.push(k);
-      readValue(pairs);
-      path.pop();
+      let child = node[0].get(k);
+      if (child === undefined) {
+        child = [new Map(), -1, node[2] ? node[2] + '.' + k : k];
+        node[0].set(k, child);
+      }
+      readValue(child, pairs);
       skipWs();
       if (t.charCodeAt(i) === 44) { i++; continue; }
       i++;
@@ -142,7 +148,7 @@ function solve(t) {
     for (;;) {
       const pairs = [];
       skipWs();
-      readObject(pairs);
+      readObject(root, pairs);
       rows.push(pairs);
       skipWs();
       if (t.charCodeAt(i) === 44) { i++; continue; }
